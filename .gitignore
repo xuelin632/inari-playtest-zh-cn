@@ -1,0 +1,8 @@
+*.tmp
+*.log
+*.original
+Inari.Runtime.dll
+Inari.exe
+InariChinese_Backup/
+GameSaveData*
+.vs/
