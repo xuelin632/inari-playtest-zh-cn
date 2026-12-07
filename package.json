@@ -1,10 +1,22 @@
 {
-    "version":  "1.0.2",
+    "version":  "1.1.0",
     "game":  "INARI: The Seven Daughters Playtest",
     "steamAppId":  "5573140",
-    "steamBuild":  "27135551",
-    "originalSha256":  "2CE8B709E5B229BF7E539FE93A9C1720A8BF8D080D5EA33531CC29D077DB27D3",
-    "patchedSha256":  "BDD295CD5E76813A3E9E7D30F7F9853D09CE38D6530E6474FDA43ABFCD77C437",
+    "steamBuild":  "27201184",
+    "originalSha256":  "328A2DEE27941C93067BEF182948C4A89B0D45EA507D9459BACA860B2730DD0B",
+    "patchedSha256":  "F7923A8A3F6EC2510FFC6724A93A8BE25F02352041C401D6F3768824E13FA83B",
+    "supportedBuilds":  [
+                            {
+                                "steamBuild":  "27201184",
+                                "originalSha256":  "328A2DEE27941C93067BEF182948C4A89B0D45EA507D9459BACA860B2730DD0B",
+                                "patchedSha256":  "F7923A8A3F6EC2510FFC6724A93A8BE25F02352041C401D6F3768824E13FA83B"
+                            },
+                            {
+                                "steamBuild":  "27135551",
+                                "originalSha256":  "2CE8B709E5B229BF7E539FE93A9C1720A8BF8D080D5EA33531CC29D077DB27D3",
+                                "patchedSha256":  "BDD295CD5E76813A3E9E7D30F7F9853D09CE38D6530E6474FDA43ABFCD77C437"
+                            }
+                        ],
     "files":  {
                   "payload/InariChinese.dll":  "461FD5A924A9EC35AE149A6A0507EBFC05A9ACA6B1B2E50B3869CED2179A9A95",
                   "payload/zh-Hans.json":  "E33A944225CE9F8BDE67CFE413061B856BEDF6E171FB3E65F1B24AD0B90EDEAE",
