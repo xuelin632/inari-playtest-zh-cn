@@ -25,10 +25,16 @@ try {
     if ($Action -eq 'Restore') {
         if (!(Test-Path -LiteralPath $originalFile -PathType Leaf)) { throw '没有找到原版备份，未执行卸载。请使用当时安装补丁的游戏目录。' }
         if ((Get-SHA256 $originalFile) -ne $config.originalSha256) { throw '原版备份校验失败，未执行卸载。可通过 Steam 验证游戏文件恢复。' }
-        Copy-Item -LiteralPath $originalFile -Destination $runtime -Force
+        Copy-CleanFile $originalFile $runtime
         foreach ($file in @((Join-Path $managed 'InariChinese.dll'), (Join-Path $translationDir 'zh-Hans.json'))) {
-            if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
+            if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file -Force }
         }
+        try {
+            if ([IO.Directory]::Exists($translationDir) -and @([IO.Directory]::GetFileSystemEntries($translationDir)).Count -eq 0) {
+                [IO.Directory]::Delete($translationDir, $false)
+            }
+        }
+        catch { }
         Write-Host '已恢复原版。原版备份仍保留，游戏存档不会被删除。' -ForegroundColor Green
     }
     else {
@@ -36,8 +42,39 @@ try {
             $file = Join-Path $packageRoot $item.Name
             if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-SHA256 $file) -ne $item.Value) { throw ('补丁文件缺失或损坏：' + $item.Name + '。请完整解压原始压缩包。') }
         }
-        $fonts = [Environment]::GetFolderPath([Environment+SpecialFolder]::Fonts)
-        if (!(Test-Path -LiteralPath (Join-Path $fonts 'msyh.ttc')) -and !(Test-Path -LiteralPath (Join-Path $fonts 'simsun.ttc'))) {
+        $fontFiles = @('msyh.ttc', 'msyh.ttf', 'simsun.ttc', 'simsun.ttf')
+        $fontDirs = @(
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::Fonts),
+            [IO.Path]::Combine($env:LOCALAPPDATA, 'Microsoft\Windows\Fonts')
+        )
+        $hasChineseFont = $false
+        foreach ($dir in $fontDirs) {
+            if ([string]::IsNullOrWhiteSpace($dir)) { continue }
+            foreach ($fontFile in $fontFiles) {
+                if ([IO.File]::Exists([IO.Path]::Combine($dir, $fontFile))) {
+                    $hasChineseFont = $true
+                    break
+                }
+            }
+            if ($hasChineseFont) { break }
+        }
+        if (!$hasChineseFont) {
+            try {
+                Add-Type -AssemblyName System.Drawing
+                $collection = New-Object System.Drawing.Text.InstalledFontCollection
+                try {
+                    foreach ($family in $collection.Families) {
+                        if ($family.Name -in @('Microsoft YaHei', '微软雅黑', 'SimSun', '宋体')) {
+                            $hasChineseFont = $true
+                            break
+                        }
+                    }
+                }
+                finally { $collection.Dispose() }
+            }
+            catch { }
+        }
+        if (!$hasChineseFont) {
             throw '未找到微软雅黑或宋体。请先为 Windows 安装简体中文字体，再安装补丁。'
         }
         if (Test-Path -LiteralPath $originalFile -PathType Leaf) {
@@ -50,14 +87,29 @@ try {
         New-ChineseRuntime -Original $source -ChineseModule (Join-Path $packageRoot 'payload\InariChinese.dll') -CecilLibrary (Join-Path $packageRoot 'lib\Mono.Cecil.dll') -ManagedDirectory $managed -Destination $temporary
         if ((Get-SHA256 $temporary) -ne $config.patchedSha256) { throw '生成的补丁与已验证版本不一致，未写入游戏文件。' }
         New-Item -ItemType Directory -Force -Path $backup, $translationDir, (Join-Path $backup 'scripts') | Out-Null
-        if (!(Test-Path -LiteralPath $originalFile)) { Copy-Item -LiteralPath $runtime -Destination $originalFile }
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'InariChinese.ps1'), (Join-Path $PSScriptRoot 'Common.ps1') -Destination (Join-Path $backup 'scripts') -Force
-        Copy-Item -LiteralPath (Join-Path $packageRoot 'package.json') -Destination (Join-Path $backup 'package.json') -Force
-        $backupLauncher = '@echo off' + "`r`n" + 'powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0scripts\InariChinese.ps1" -Action Restore -GamePath "%~dp0.."' + "`r`n" + 'pause' + "`r`n"
+        if (!(Test-Path -LiteralPath $originalFile)) { Copy-CleanFile $runtime $originalFile }
+        Copy-CleanFile (Join-Path $PSScriptRoot 'InariChinese.ps1') (Join-Path $backup 'scripts\InariChinese.ps1')
+        Copy-CleanFile (Join-Path $PSScriptRoot 'Common.ps1') (Join-Path $backup 'scripts\Common.ps1')
+        Copy-CleanFile (Join-Path $packageRoot 'package.json') (Join-Path $backup 'package.json')
+        $backupLauncher = @(
+            '@echo off',
+            'chcp 65001 >nul',
+            'if not exist "%~dp0scripts\InariChinese.ps1" (',
+            '    echo [ERROR] scripts\InariChinese.ps1 not found.',
+            '    pause',
+            '    exit /b 1',
+            ')',
+            'powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0scripts\InariChinese.ps1" -Action Restore -GamePath "%~dp0.."',
+            'set "patch_exit=%errorlevel%"',
+            'echo.',
+            'pause',
+            'exit /b %patch_exit%',
+            ''
+        ) -join "`r`n"
         [IO.File]::WriteAllText((Join-Path $backup 'Uninstall.cmd'), $backupLauncher, [Text.Encoding]::ASCII)
-        Copy-Item -LiteralPath (Join-Path $packageRoot 'payload\zh-Hans.json') -Destination (Join-Path $translationDir 'zh-Hans.json') -Force
-        Copy-Item -LiteralPath (Join-Path $packageRoot 'payload\InariChinese.dll') -Destination (Join-Path $managed 'InariChinese.dll') -Force
-        Copy-Item -LiteralPath $temporary -Destination $runtime -Force
+        Copy-CleanFile (Join-Path $packageRoot 'payload\zh-Hans.json') (Join-Path $translationDir 'zh-Hans.json')
+        Copy-CleanFile (Join-Path $packageRoot 'payload\InariChinese.dll') (Join-Path $managed 'InariChinese.dll')
+        Copy-CleanFile $temporary $runtime
         Write-Host ('简体中文补丁 ' + $config.version + ' 安装成功。') -ForegroundColor Green
         Write-Host '启动游戏，点击主菜单的 Language / 语言，切换到“语言 - 简体中文”。'
         Write-Host ('卸载入口：' + (Join-Path $backup 'Uninstall.cmd'))
@@ -65,7 +117,10 @@ try {
 }
 catch {
     Write-Host ('操作失败：' + $_.Exception.Message) -ForegroundColor Red
-    if ($_.Exception.Message -match '拒绝访问|Access.*denied|UnauthorizedAccess') {
+    $ex = $_.Exception
+    if (($ex -is [UnauthorizedAccessException]) -or
+        ($ex.InnerException -is [UnauthorizedAccessException]) -or
+        ($ex.Message -match '拒绝访问|访问被拒绝|Access.*denied|UnauthorizedAccess')) {
         Write-Host '请退出游戏后，右键安装或卸载脚本，选择“以管理员身份运行”。'
     }
     exit 1

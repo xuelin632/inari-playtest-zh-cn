@@ -1,49 +1,83 @@
 ﻿function Test-GameDirectory {
     param([string]$Path)
-    return (Test-Path -LiteralPath (Join-Path $Path 'Inari.exe') -PathType Leaf) -and
-        (Test-Path -LiteralPath (Join-Path $Path 'Inari_Data\Managed\Inari.Runtime.dll') -PathType Leaf)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    try {
+        return [IO.File]::Exists([IO.Path]::Combine($Path, 'Inari.exe')) -and
+            [IO.File]::Exists([IO.Path]::Combine($Path, 'Inari_Data\Managed\Inari.Runtime.dll'))
+    }
+    catch {
+        return $false
+    }
+}
+
+function Add-NormalizedPath {
+    param(
+        [System.Collections.Generic.HashSet[string]]$Set,
+        [System.Collections.Generic.List[string]]$List,
+        [string]$Path
+    )
+    if ([string]::IsNullOrWhiteSpace($Path)) { return }
+    try {
+        $normalized = [IO.Path]::GetFullPath($Path.Trim().Trim('"'))
+        if ($normalized.Length -gt 3) { $normalized = $normalized.TrimEnd('\', '/') }
+        if ($Set.Add($normalized)) { [void]$List.Add($normalized) }
+    }
+    catch { }
 }
 
 function Get-SteamRoots {
-    $roots = @()
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $roots = New-Object 'System.Collections.Generic.List[string]'
     foreach ($key in @('HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam', 'HKLM:\SOFTWARE\Valve\Steam')) {
         $item = Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
         if ($item) {
             foreach ($property in @('SteamPath', 'InstallPath')) {
-                if ($item.$property) { $roots += [string]$item.$property }
+                if ($item.$property) { Add-NormalizedPath -Set $seen -List $roots -Path ([string]$item.$property) }
             }
         }
     }
     foreach ($parent in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
-        if ($parent) { $roots += Join-Path $parent 'Steam' }
+        if (![string]::IsNullOrWhiteSpace($parent)) {
+            Add-NormalizedPath -Set $seen -List $roots -Path ([IO.Path]::Combine($parent, 'Steam'))
+        }
     }
-    return $roots | Select-Object -Unique
+    return @($roots)
 }
 
 function Find-GameDirectory {
     param([string[]]$SteamRoots = @())
     if (!$SteamRoots.Count) { $SteamRoots = @(Get-SteamRoots) }
-    $libraries = @($SteamRoots)
+    $libSeen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $libraries = New-Object 'System.Collections.Generic.List[string]'
     foreach ($root in $SteamRoots) {
-        $vdf = Join-Path $root 'steamapps\libraryfolders.vdf'
-        if (!(Test-Path -LiteralPath $vdf -PathType Leaf)) { continue }
-        foreach ($match in [regex]::Matches([IO.File]::ReadAllText($vdf), '"path"\s*"((?:\\.|[^"\\])*)"')) {
-            $libraries += $match.Groups[1].Value.Replace('\\', '\')
+        Add-NormalizedPath -Set $libSeen -List $libraries -Path $root
+        try {
+            $vdf = [IO.Path]::Combine($root, 'steamapps\libraryfolders.vdf')
+            if (![IO.File]::Exists($vdf)) { continue }
+            $vdfText = [IO.File]::ReadAllText($vdf, [Text.Encoding]::UTF8)
+            foreach ($match in [regex]::Matches($vdfText, '"path"\s*"((?:\\.|[^"\\])*)"')) {
+                Add-NormalizedPath -Set $libSeen -List $libraries -Path ($match.Groups[1].Value.Replace('\\', '\'))
+            }
         }
+        catch { continue }
     }
-    $candidates = @()
-    foreach ($library in ($libraries | Select-Object -Unique)) {
-        $steamapps = Join-Path $library 'steamapps'
-        $installDir = 'INARI Playtest'
-        $manifest = Join-Path $steamapps 'appmanifest_5573140.acf'
-        if (Test-Path -LiteralPath $manifest -PathType Leaf) {
-            $match = [regex]::Match([IO.File]::ReadAllText($manifest), '"installdir"\s*"([^"\r\n]+)"')
-            if ($match.Success) { $installDir = $match.Groups[1].Value }
+    $candSeen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $candidates = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($library in $libraries) {
+        try {
+            $steamapps = [IO.Path]::Combine($library, 'steamapps')
+            $installDir = 'INARI Playtest'
+            $manifest = [IO.Path]::Combine($steamapps, 'appmanifest_5573140.acf')
+            if ([IO.File]::Exists($manifest)) {
+                $match = [regex]::Match([IO.File]::ReadAllText($manifest, [Text.Encoding]::UTF8), '"installdir"\s*"([^"\r\n]+)"')
+                if ($match.Success) { $installDir = $match.Groups[1].Value }
+            }
+            $candidate = [IO.Path]::Combine([IO.Path]::Combine($steamapps, 'common'), $installDir)
+            if (Test-GameDirectory $candidate) { Add-NormalizedPath -Set $candSeen -List $candidates -Path $candidate }
         }
-        $candidate = Join-Path (Join-Path $steamapps 'common') $installDir
-        if (Test-GameDirectory $candidate) { $candidates += [IO.Path]::GetFullPath($candidate) }
+        catch { continue }
     }
-    return $candidates | Select-Object -Unique
+    return @($candidates)
 }
 
 function Resolve-GameDirectory {
@@ -55,21 +89,42 @@ function Resolve-GameDirectory {
         else {
             Write-Host '请选择游戏目录中的 Inari.exe（Steam -> 游戏属性 -> 已安装文件 -> 浏览）。'
             Add-Type -AssemblyName System.Windows.Forms
+            Add-Type -AssemblyName System.Drawing
+            $owner = New-Object System.Windows.Forms.Form
             $dialog = New-Object System.Windows.Forms.OpenFileDialog
             try {
+                $owner.TopMost = $true
+                $owner.ShowInTaskbar = $false
+                $owner.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+                $owner.Location = New-Object System.Drawing.Point(-32000, -32000)
+                $owner.Size = New-Object System.Drawing.Size(1, 1)
                 $dialog.Title = '选择 INARI Playtest 的 Inari.exe'
                 $dialog.Filter = 'INARI 游戏程序 (Inari.exe)|Inari.exe'
                 $dialog.CheckFileExists = $true
-                if ($dialog.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { throw '已取消选择，未安装或卸载补丁。' }
+                if ($dialog.ShowDialog($owner) -ne [Windows.Forms.DialogResult]::OK) { throw '已取消选择，未安装或卸载补丁。' }
                 $GamePath = $dialog.FileName
             }
-            finally { $dialog.Dispose() }
+            finally {
+                $dialog.Dispose()
+                $owner.Dispose()
+            }
         }
     }
     $resolved = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($GamePath.Trim().Trim('"')))
-    if (Test-Path -LiteralPath $resolved -PathType Leaf) { $resolved = Split-Path -Parent $resolved }
+    if ([IO.File]::Exists($resolved)) { $resolved = [IO.Path]::GetDirectoryName($resolved) }
     if (!(Test-GameDirectory $resolved)) { throw '所选位置不是 INARI Playtest 游戏目录，请选择包含 Inari.exe 和 Inari_Data 的文件夹。' }
     return $resolved
+}
+
+function Copy-CleanFile {
+    param([string]$Source, [string]$Destination)
+    if ([IO.File]::Exists($Destination)) {
+        $attrs = [IO.File]::GetAttributes($Destination)
+        if ($attrs -band [IO.FileAttributes]::ReadOnly) {
+            [IO.File]::SetAttributes($Destination, ($attrs -band (-bnot [IO.FileAttributes]::ReadOnly)))
+        }
+    }
+    [IO.File]::WriteAllBytes($Destination, [IO.File]::ReadAllBytes($Source))
 }
 
 function Get-SHA256 {
@@ -82,7 +137,9 @@ function Get-SHA256 {
 
 function New-ChineseRuntime {
     param([string]$Original, [string]$ChineseModule, [string]$CecilLibrary, [string]$ManagedDirectory, [string]$Destination)
-    [void][Reflection.Assembly]::LoadFrom($CecilLibrary)
+    if (!([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq 'Mono.Cecil' })) {
+        [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes($CecilLibrary))
+    }
     $resolver = New-Object Mono.Cecil.DefaultAssemblyResolver
     $resolver.AddSearchDirectory($ManagedDirectory)
     $reader = New-Object Mono.Cecil.ReaderParameters

@@ -1609,7 +1609,7 @@
         {
           "id": 138586855366934528,
           "key": "DLG_TIMELINE_CUTSCENE_CrimsonGarden_DoorKeeperStart_DoorKeeper_6B166D_DIALOGUE",
-          "text": "<size=30>我曾发誓守护她<waitfor=0.3><size=35><color=#10D0A8FF>和这座城<color=white><br><size=30>，抵御{impact s=0.3 t=1}任何{/impact}<waitfor=0.3>{impact s=0.3 t=1}一切<waitfor=0.3>{impact s=0.3 t=1}威胁。",
+          "text": "<size=30>我曾发誓守护她<waitfor=0.3><size=35><color=#10D0A8FF>和这座城<color=white>，<br><size=30>抵御{impact s=0.3 t=1}任何{/impact}<waitfor=0.3>{impact s=0.3 t=1}一切<waitfor=0.3>{impact s=0.3 t=1}威胁。",
           "smart": false
         },
         {

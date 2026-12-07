@@ -2,7 +2,7 @@
 
 为 **INARI: The Seven Daughters Playtest** 加入独立的“简体中文”选项，保留英文和韩文。
 
-**[下载 v1.0.1 汉化补丁](https://github.com/xuelin632/inari-playtest-zh-cn/releases/download/v1.0.1/INARI_Chinese_v1.0.1.zip)** · [版本与下载页](https://github.com/xuelin632/inari-playtest-zh-cn/releases/latest) · [反馈问题](https://github.com/xuelin632/inari-playtest-zh-cn/issues)
+**[下载 v1.0.2 汉化补丁](https://github.com/xuelin632/inari-playtest-zh-cn/releases/download/v1.0.2/INARI_Chinese_v1.0.2.zip)** · [版本与下载页](https://github.com/xuelin632/inari-playtest-zh-cn/releases/latest) · [反馈问题](https://github.com/xuelin632/inari-playtest-zh-cn/issues)
 
 ## 适配版本
 
@@ -12,7 +12,7 @@
 | 游戏 Build | **27135551** |
 | 系统 | Windows 10 / 11 |
 | 字体 | 系统已有微软雅黑或宋体 |
-| 补丁版本 | v1.0.1 |
+| 补丁版本 | v1.0.2 |
 
 安装器会检查游戏文件。版本不匹配时会停止，避免覆盖其他版本。正式版、其他 Build 和 Steam Deck / Linux 尚未验证。
 
@@ -32,8 +32,15 @@
 - 退出游戏后，双击 **`卸载还原.cmd`**。
 - 删掉分享包后，仍可运行游戏目录中的 **`InariChinese_Backup/Uninstall.cmd`**。
 - 原版 DLL 备份会保留，卸载不会删除游戏存档。
-- v1.0 用户可直接安装 v1.0.1；继续使用原版备份。
+- v1.0 / v1.0.1 用户可直接安装 v1.0.2；继续使用原版备份。
 - Steam 更新或验证文件可能覆盖补丁。若重装时提示版本不匹配，请等待新版本适配。
+
+## v1.0.2 更新说明
+
+- 修复从浏览器下载 ZIP 解压后，因 Windows 安全标记（MOTW）导致 `Mono.Cecil.dll` 加载报错（`0x80131515`）的问题。
+- 修复 Steam `libraryfolders.vdf` 残留已移除盘符时触发 `DriveNotFoundException` 崩溃的问题。
+- 修复 Steam 注册表与库路径大小写不一致导致单一游戏被重复识别为多个安装目录的问题。
+- 增强未解压直接运行提示、文件选择弹窗置顶、中文系统权限提示识别与一处对话换行标点排版。
 
 ## 汉化范围
 
@@ -61,14 +68,15 @@
 | `lib/` | Mono.Cecil 0.11.6 与许可证 |
 | `package.json` | 适配版本和文件校验信息 |
 | `SHA256SUMS.txt` | 分享包内文件的 SHA-256 校验清单 |
+| [LICENSE](LICENSE) | MIT 开源许可证 |
 
 安装器对玩家自己安装的游戏 DLL 进行两处语言入口修改，并保存原版备份。本仓库和 Release 不包含完整游戏、原版或预先修改的游戏 DLL、存档及系统字体。
 
-第三方库 Mono.Cecil 采用 MIT 许可证，原文见 [lib/Mono.Cecil.LICENSE.txt](lib/Mono.Cecil.LICENSE.txt)。
+本项目代码与脚本采用 MIT 许可证，详见 [LICENSE](LICENSE)；第三方库 Mono.Cecil 采用 MIT 许可证，原文见 [lib/Mono.Cecil.LICENSE.txt](lib/Mono.Cecil.LICENSE.txt)。
 
 ## 验证与反馈
 
-分享版安装器已在隔离目录使用 Windows PowerShell 5.1 验证：首次安装、重复安装、独立卸载、版本不匹配拒绝、cmd 启动、中文及特殊字符路径、Steam 多游戏库识别。生成的游戏 DLL 与已实机验证的版本逐字节一致。译文的富文本与变量标记已逐条校验，使用字符已检查字体覆盖。
+分享版安装器已在隔离目录使用 Windows PowerShell 5.1 验证：带浏览器安全标记（MOTW）首次安装、重复安装、独立卸载、版本不匹配拒绝、未解压提示、cmd 启动、中文及特殊字符路径、Steam 失效盘符跳过与多库去重识别。生成的游戏 DLL 与已实机验证的版本逐字节一致。译文的富文本与变量标记已逐条校验，使用字符已检查字体覆盖。
 
 发现错译、漏译或排版问题时，请在 [Issues](https://github.com/xuelin632/inari-playtest-zh-cn/issues) 提供出现位置、截图和游戏 Build。
 
