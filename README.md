@@ -2,17 +2,17 @@
 
 为 **INARI: The Seven Daughters Playtest** 加入独立的“简体中文”选项，保留英文和韩文。
 
-**[下载 v1.1.1 汉化补丁](https://github.com/xuelin632/inari-playtest-zh-cn/releases/download/v1.1.1/INARI_Chinese_v1.1.1.zip)** · [版本与下载页](https://github.com/xuelin632/inari-playtest-zh-cn/releases/latest) · [反馈问题](https://github.com/xuelin632/inari-playtest-zh-cn/issues)
+**[下载 v1.1.2 汉化补丁](https://github.com/xuelin632/inari-playtest-zh-cn/releases/download/v1.1.2/INARI_Chinese_v1.1.2.zip)** · [版本与下载页](https://github.com/xuelin632/inari-playtest-zh-cn/releases/latest) · [反馈问题](https://github.com/xuelin632/inari-playtest-zh-cn/issues)
 
 ## 适配版本
 
 | 项目 | 要求 |
 | --- | --- |
 | 游戏 | Steam 的 INARI Playtest（App ID `5573140`） |
-| 游戏 Build | **27228847**（同时兼容 `27201184` / `27135551`） |
+| 游戏 Build | **27284722**（同时兼容 `27228847` / `27201184` / `27135551`） |
 | 系统 | Windows 10 / 11 |
 | 字体 | 系统已有微软雅黑或宋体 |
-| 补丁版本 | v1.1.1 |
+| 补丁版本 | v1.1.2 |
 
 安装器会检查游戏文件。版本不匹配时会停止，避免覆盖其他版本。正式版、其他 Build 和 Steam Deck / Linux 尚未验证。
 
@@ -32,15 +32,15 @@
 - 退出游戏后，双击 **`卸载还原.cmd`**。
 - 删掉分享包后，仍可运行游戏目录中的 **`InariChinese_Backup/Uninstall.cmd`**。
 - 原版 DLL 备份会保留，卸载不会删除游戏存档。
-- v1.0 / v1.0.1 / v1.0.2 / v1.1.0 用户在 Steam 更新游戏后，可直接运行 `v1.1.1` 安装；安装器会自动归档旧版备份并生成新版原版备份。
+- v1.0 / v1.0.1 / v1.0.2 / v1.1.0 / v1.1.1 用户在 Steam 更新游戏后，可直接运行 `v1.1.2` 安装；安装器会自动归档旧版备份并生成新版原版备份。
 - Steam 更新或验证文件可能覆盖补丁。若重装时提示版本不匹配，请等待新版本适配。
 
-## v1.1.1 更新说明
+## v1.1.2 更新说明
 
 > 吐槽：游戏这两天连着更新了好几次（中途还回滚了一次），就是死活不愿意顺手把官方中文加上，害得汉化包也跟着一版接一版地更新……
 
-- 适配 Steam Playtest 最新更新 **Build 27228847**，同时兼容 `Build 27201184` 与 `Build 27135551`（三版本通吃）。
-- 新版仅调整了分辨率/画面设置等逻辑，本地化文本与资源表结构无变动（1,031 条记录 / 894 条有效译文完整延续）。
+- 适配 Steam Playtest 最新更新 **Build 27284722**，同时兼容 `Build 27228847`、`Build 27201184` 与 `Build 27135551`。
+- 已逐条对比本次更新后的 12 张英韩语言表，文本无新增、删除或修改；1,031 条记录 / 894 条有效译文完整延续。
 - 延续旧版备份自动归档升级、浏览器安全标记（MOTW）内存加载规避、Steam 失效盘符容错及路径大小写去重等全部稳定性修复。
 
 ## 汉化范围
@@ -77,7 +77,9 @@
 
 ## 验证与反馈
 
-分享版安装器已在隔离目录使用 Windows PowerShell 5.1 验证：带浏览器安全标记（MOTW）下的多 Build（`27228847` 与 `27135551`）安装、旧版备份自动归档升级、重复安装、独立卸载、版本不匹配拒绝、未解压提示、cmd 启动、中文及特殊字符路径、Steam 失效盘符跳过与多库去重识别。生成的游戏 DLL 与已实机验证的版本逐字节一致。译文的富文本与变量标记已逐条校验，使用字符已检查字体覆盖。
+本次已在 Windows PowerShell 5.1 隔离目录验证 Build `27284722`、`27201184`、`27135551` 的安装、重复安装与独立卸载还原，以及旧版备份升级到 `27284722`、错误版本与备份拒绝、cmd 启动、中文特殊路径和浏览器安全标记（MOTW）处理。Build `27228847` 沿用 v1.1.1 已验证的适配配置。安装与加载代码完整保留，延续 Steam 失效盘符和多库去重等修复。
+
+Build `27284722` 已实机复测中文主菜单、设置页、中／韩／英循环切换与重启语言记忆；原有游戏进度存档校验不变。译文的富文本、变量标记与字体覆盖沿用此前校验结果；完整剧情尚未逐场通关校对。
 
 发现错译、漏译或排版问题时，请在 [Issues](https://github.com/xuelin632/inari-playtest-zh-cn/issues) 提供出现位置、截图和游戏 Build。
 
