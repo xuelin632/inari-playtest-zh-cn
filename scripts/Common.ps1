@@ -135,6 +135,32 @@ function Get-SHA256 {
     finally { $stream.Dispose(); $algorithm.Dispose() }
 }
 
+function Test-UnchangedLanguageResources {
+    param([string]$GameDirectory, $Resources)
+    if (!$Resources -or !$Resources.files) { return $false }
+    $directory = Join-Path $GameDirectory $Resources.directory
+    if (![IO.Directory]::Exists($directory)) { return $false }
+    $expected = @($Resources.files.PSObject.Properties)
+    $actual = @([IO.Directory]::GetFiles($directory, 'localization-*.bundle'))
+    if (!$expected.Count -or $actual.Count -ne $expected.Count) { return $false }
+    foreach ($entry in $expected) {
+        $file = Join-Path $directory $entry.Name
+        if (![IO.File]::Exists($file) -or (Get-SHA256 $file) -ne $entry.Value) { return $false }
+    }
+    return $true
+}
+
+function Get-GameBuildLabel {
+    param([string]$GameDirectory)
+    $steamapps = [IO.Directory]::GetParent([IO.Directory]::GetParent($GameDirectory).FullName).FullName
+    $manifest = Join-Path $steamapps 'appmanifest_5573140.acf'
+    if ([IO.File]::Exists($manifest)) {
+        $match = [regex]::Match([IO.File]::ReadAllText($manifest), '"buildid"\s+"(\d+)"')
+        if ($match.Success) { return $match.Groups[1].Value }
+    }
+    return '自动适配'
+}
+
 function New-ChineseRuntime {
     param([string]$Original, [string]$ChineseModule, [string]$CecilLibrary, [string]$ManagedDirectory, [string]$Destination)
     if (!([AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq 'Mono.Cecil' })) {
@@ -151,13 +177,29 @@ function New-ChineseRuntime {
         $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($Original, $reader)
         $patch = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($ChineseModule, $reader)
         $patchType = $patch.MainModule.Types | Where-Object FullName -eq 'InariChinese.Patch'
-        $manager = $game.MainModule.Types | Where-Object Name -eq 'GameSettingManager'
-        $setLanguage = $manager.Methods | Where-Object Name -eq 'SetLanguage'
+        if (@($game.MainModule.AssemblyReferences | Where-Object Name -eq 'InariChinese').Count) {
+            throw '检测到已有中文补丁，但没有可验证的匹配原版备份。请先通过 Steam 验证游戏文件。'
+        }
+        $managers = @($game.MainModule.Types | Where-Object FullName -eq 'GameSettingManager')
+        if ($managers.Count -ne 1) { throw '游戏语言入口结构已变化，未修改游戏文件，请等待新版补丁。' }
+        $manager = $managers[0]
+        $setMethods = @($manager.Methods | Where-Object {
+            $_.Name -eq 'SetLanguage' -and $_.ReturnType.FullName -eq 'System.Void' -and
+            $_.Parameters.Count -eq 1 -and $_.Parameters[0].ParameterType.FullName -eq 'System.String' -and $_.HasBody
+        })
+        $systemMethods = @($manager.Methods | Where-Object {
+            $_.Name -eq 'GetSystemLanguageCode' -and $_.ReturnType.FullName -eq 'System.String' -and
+            $_.Parameters.Count -eq 0 -and $_.HasBody
+        })
+        if ($setMethods.Count -ne 1 -or $systemMethods.Count -ne 1 -or !$setMethods[0].Body.Instructions.Count) {
+            throw '游戏语言入口结构已变化，未修改游戏文件，请等待新版补丁。'
+        }
+        $setLanguage = $setMethods[0]
         $ensure = $patchType.Methods | Where-Object Name -eq 'Ensure'
         $processor = $setLanguage.Body.GetILProcessor()
         $ensureRef = $game.MainModule.ImportReference([Mono.Cecil.MethodReference]$ensure)
         $processor.InsertBefore($setLanguage.Body.Instructions[0], $processor.Create([Mono.Cecil.Cil.OpCodes]::Call, $ensureRef))
-        $systemLanguage = $manager.Methods | Where-Object Name -eq 'GetSystemLanguageCode'
+        $systemLanguage = $systemMethods[0]
         $systemLanguage.Body = New-Object Mono.Cecil.Cil.MethodBody -ArgumentList $systemLanguage
         $il = $systemLanguage.Body.GetILProcessor()
         $defaultLanguage = $patchType.Methods | Where-Object Name -eq 'DefaultLanguage'
